@@ -245,6 +245,27 @@ class PdfParser
      */
     public function readValue($token = null, $expectedType = null)
     {
+        $value = $this->_readValue($token, $expectedType);
+        if ($expectedType !== null && !$value instanceof $expectedType) {
+            throw new Type\PdfTypeException(
+                'Got unexpected value type.',
+                Type\PdfTypeException::INVALID_DATA_TYPE
+            );
+        }
+
+        return $value;
+    }
+
+    /**
+     * Read a PDF value and checks its start token for an expected result type.
+     *
+     * @param null|bool|string $token
+     * @param null|string $expectedType
+     * @return false|PdfArray|PdfBoolean|PdfDictionary|PdfHexString|PdfIndirectObject|PdfIndirectObjectReference|PdfName|PdfNull|PdfNumeric|PdfStream|PdfString|PdfToken
+     * @throws Type\PdfTypeException
+     */
+    protected function _readValue($token = null, $expectedType = null)
+    {
         if ($token === null) {
             $token = $this->tokenizer->getNextToken();
         }
