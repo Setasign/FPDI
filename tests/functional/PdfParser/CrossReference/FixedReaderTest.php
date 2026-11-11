@@ -260,4 +260,48 @@ class FixedReaderTest extends TestCase
         $this->$assertionMethodName('/invalid object type\.$/');
         new FixedReader(new PdfParser($reader));
     }
+
+    public function testReadWithInvalidEntryCount()
+    {
+        $prefix = "anything but valid\n";
+        $table =
+            "0 -1 \r\n" .
+            "0000000000 65535 f \n" .
+            "0000001000 00000 n \n" .
+            "0000002000 00000 n \n" .
+            "0000003000 00000 n \n" .
+            "0000004000 00000 n \n" .
+            "trailer<</Size 5>>";
+
+        $reader = StreamReader::createByString($prefix . $table);
+        $reader->setOffset(strlen($prefix));
+
+        $this->expectException(CrossReferenceException::class);
+        $this->expectExceptionMessage('Invalid object number or entry count.');
+        $this->expectExceptionCode(CrossReferenceException::INVALID_DATA);
+        new FixedReader(new PdfParser($reader));
+    }
+
+    public function testBehaviorWithInvalidTrailerDictionary()
+    {
+        $prefix = "anything but valid\n";
+        $table =
+            "0 5 \r\n" .
+            "0000000000 65535 f \n" .
+            "0000001000 00000 n \n" .
+            "0000002000 00000 n \n" .
+            "0000003000 00000 n \n" .
+            "0000004000 00000 n \n" .
+            "trailer\n" .
+            "<<\n" .
+            "/Size 11\n" .
+            "/Root 10 0 R\n" .
+            "/Info 9 0 R>\n" .
+            ">\n";
+
+        $reader = StreamReader::createByString($prefix . $table);
+        $this->expectException(CrossReferenceException::class);
+        $this->expectExceptionMessage('Unexpected end of cross reference. Trailer not found.');
+        new FixedReader(new PdfParser($reader));
+    }
 }
