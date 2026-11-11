@@ -1015,7 +1015,6 @@ class PdfReaderTest extends TestCase
      */
     public function testGetPage($path, array $expectedResults)
     {
-        var_dump($path);
         $stream = StreamReader::createByFile($path);
         $parser = new PdfParser($stream);
 
