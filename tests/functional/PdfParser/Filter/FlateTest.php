@@ -5,6 +5,9 @@ namespace setasign\Fpdi\functional\PdfParser\Filter;
 use PHPUnit\Framework\TestCase;
 use setasign\Fpdi\PdfParser\Filter\Flate;
 use setasign\Fpdi\PdfParser\Filter\FlateException;
+use setasign\Fpdi\PdfParser\PdfParser;
+use setasign\Fpdi\PdfParser\StreamReader;
+use setasign\Fpdi\PdfReader\PdfReader;
 
 class FlateTest extends TestCase
 {
@@ -88,5 +91,15 @@ class FlateTest extends TestCase
         $this->expectException(FlateException::class);
         $this->expectExceptionCode(FlateException::NO_ZLIB);
         $mock->decode("\x78\x9c\xF3\x48\xCC\xC9\xC9\x57\x08\x4F\xCD\x29\x01\x00\x13\xA8\x03\xAD");
+    }
+
+    public function testFlateBomb()
+    {
+        $stream = StreamReader::createByFile(__DIR__ . '/_files/Flate/flate-bomb.pdf');
+        $parser = new PdfParser($stream);
+        $reader = new PdfReader($parser);
+        // the stream is ignored
+        $stream = $reader->getPage(1)->getContentStream();
+        $this->assertSame('', $stream);
     }
 }
