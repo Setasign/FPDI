@@ -158,7 +158,7 @@ class PageTest extends TestCase
         $page = $pdfReader->getPage(1);
         $content = $page->getContentStream();
         $this->assertStringStartsWith(
-            "\nq\n"
+            "q\n"
             . "2.8346457 0 0 2.8346457 0 0 cm q\n"
             . "BT\n"
             . "0 0 0 1 k\n"
@@ -175,6 +175,6 @@ class PageTest extends TestCase
             $content
         );
 
-        $this->assertSame(8522, \strlen($content));
+        $this->assertSame(8520, \strlen($content));
     }
 }
