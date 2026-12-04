@@ -51,6 +51,10 @@ class Flate implements FilterInterface
             );
         }
 
+        if ($data === '') {
+            return '';
+        }
+
         $checkSize = static function(int $size) {
             if ($size > self::$maxDecodedDataSize) {
                 throw new FlateException(
@@ -83,7 +87,7 @@ class Flate implements FilterInterface
                 }
             }
 
-            if (\inflate_get_status($c) !== ZLIB_OK && $result === '') {
+            if (\inflate_get_status($c) !== ZLIB_STREAM_END) {
                 return false;
             }
 
