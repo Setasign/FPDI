@@ -93,6 +93,14 @@ class FlateTest extends TestCase
         $mock->decode("\x78\x9c\xF3\x48\xCC\xC9\xC9\x57\x08\x4F\xCD\x29\x01\x00\x13\xA8\x03\xAD");
     }
 
+    public function testBehaviorWithOnlyZlibHeader()
+    {
+        $filter = new Flate();
+        $this->expectException(FlateException::class);
+        $this->expectExceptionCode(FlateException::DECOMPRESS_ERROR);
+        $filter->decode("\x78\x9c");
+    }
+
     public function testFlateBomb()
     {
         $stream = StreamReader::createByFile(__DIR__ . '/_files/Flate/flate-bomb.pdf');
