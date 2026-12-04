@@ -67,13 +67,13 @@ class Flate implements FilterInterface
         $chunkSize = 32 * 1024;
 
         $inflate = static function ($data) use ($chunkSize, $checkSize) {
-            $c = \inflate_init(ZLIB_ENCODING_DEFLATE);
+            $c = \inflate_init(\ZLIB_ENCODING_DEFLATE);
             $result = '';
             $pos = 0;
             $maxLength = \strlen($data);
 
-            while (\inflate_get_status($c) === ZLIB_OK) {
-                $deflated = @inflate_add($c, substr($data, $pos, $chunkSize));
+            while (\inflate_get_status($c) === \ZLIB_OK) {
+                $deflated = @inflate_add($c, \substr($data, $pos, $chunkSize));
                 if ($deflated === false) {
                     break;
                 }
@@ -87,7 +87,7 @@ class Flate implements FilterInterface
                 }
             }
 
-            if (\inflate_get_status($c) !== ZLIB_STREAM_END) {
+            if (\inflate_get_status($c) !== \ZLIB_STREAM_END) {
                 return false;
             }
 
