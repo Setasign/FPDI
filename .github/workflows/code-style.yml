@@ -1,5 +1,10 @@
 name: Code Style
-on: [pull_request]
+on:
+  push:
+    branches: [ "master" ]
+  pull_request:
+    branches: [ "master" ]
+  workflow_dispatch:
 
 permissions: {}
 
