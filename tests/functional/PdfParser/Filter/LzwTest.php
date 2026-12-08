@@ -5,6 +5,9 @@ namespace setasign\Fpdi\functional\PdfParser\Filter;
 use PHPUnit\Framework\TestCase;
 use setasign\Fpdi\PdfParser\Filter\Lzw;
 use setasign\Fpdi\PdfParser\Filter\LzwException;
+use setasign\Fpdi\PdfParser\PdfParser;
+use setasign\Fpdi\PdfParser\StreamReader;
+use setasign\Fpdi\PdfReader\PdfReader;
 
 class LzwTest extends TestCase
 {
@@ -46,5 +49,15 @@ class LzwTest extends TestCase
         $this->expectException(LzwException::class);
         $this->expectExceptionCode(LzwException::LZW_FLAVOUR_NOT_SUPPORTED);
         $filter->decode("\x00\x01");
+    }
+
+    public function testLzwBomb()
+    {
+        $stream = StreamReader::createByFile(__DIR__ . '/_files/Lzw/lzw-bomb.pdf');
+        $parser = new PdfParser($stream);
+        $reader = new PdfReader($parser);
+        // the faulty stream is ignored
+        $stream = $reader->getPage(1)->getContentStream();
+        $this->assertSame(' ', $stream);
     }
 }
