@@ -107,6 +107,13 @@ class FixedReader extends AbstractReader implements ReaderInterface
                 continue;
             }
 
+            if ($startObject < 0 || $entryCount < 0) {
+                throw new CrossReferenceException(
+                    'Invalid object number or entry count.',
+                    CrossReferenceException::INVALID_DATA
+                );
+            }
+
             $oldPosition = $this->reader->getPosition();
             $position = $oldPosition + $this->reader->getOffset();
 

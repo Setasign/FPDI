@@ -14,6 +14,7 @@ use setasign\Fpdi\PdfParser\Type\PdfIndirectObjectReference;
 use setasign\Fpdi\PdfParser\Type\PdfName;
 use setasign\Fpdi\PdfParser\Type\PdfNumeric;
 use setasign\Fpdi\PdfReader\PdfReader;
+use setasign\Fpdi\PdfReader\PdfReaderException;
 
 class PdfReaderTest extends TestCase
 {
@@ -1068,5 +1069,18 @@ class PdfReaderTest extends TestCase
         $this->expectException(CrossReferenceException::class);
         $this->expectExceptionCode(CrossReferenceException::ENCRYPTED);
         $pdfReader->getPageCount();
+    }
+
+    public function testGetPageWithInvalidCountValue()
+    {
+        $pdf = file_get_contents(__DIR__ . '/../../_files/pdfs/Boombastic-Box.pdf');
+        $pdf = str_replace('/Count 1', '/Count 2', $pdf);
+        $stream = StreamReader::createByString($pdf);
+        $parser = new PdfParser($stream);
+        $pdfReader = new PdfReader($parser);
+
+        $this->expectException(PdfReaderException::class);
+        $this->expectExceptionMessage('Page 2 not found in the page tree.');
+        $pdfReader->getPage(2);
     }
 }

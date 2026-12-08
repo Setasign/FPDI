@@ -254,6 +254,14 @@ class PdfParserTest extends TestCase
                 '1 0 R',
                 PdfName::class
             ],
+            [
+                '<</Invalid/Dict> >',
+                PdfDictionary::class
+            ],
+            [
+                '[[(invalid)](array)',
+                PdfArray::class,
+            ],
         ];
     }
 
