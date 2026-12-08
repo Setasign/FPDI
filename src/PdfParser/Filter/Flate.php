@@ -55,7 +55,7 @@ class Flate implements FilterInterface
             return '';
         }
 
-        $checkSize = static function(int $size) {
+        $checkSize = static function (int $size) {
             if ($size > self::$maxDecodedDataSize) {
                 throw new FlateException(
                     'Uncompressed data length exceeds the maximum value.',
@@ -73,7 +73,7 @@ class Flate implements FilterInterface
             $maxLength = \strlen($data);
 
             while (\inflate_get_status($c) === \ZLIB_OK) {
-                $deflated = @inflate_add($c, \substr($data, $pos, $chunkSize));
+                $deflated = @\inflate_add($c, \substr($data, $pos, $chunkSize));
                 if ($deflated === false) {
                     break;
                 }
@@ -109,7 +109,7 @@ class Flate implements FilterInterface
 
         $result = '';
         while (!\feof($fh)) {
-            $deflated = @fread($fh, $chunkSize);
+            $deflated = @\fread($fh, $chunkSize);
             if ($deflated === false) {
                 break;
             }
@@ -124,7 +124,7 @@ class Flate implements FilterInterface
         }
 
         // Try this fallback (remove the zlib stream header)
-        $result = @gzinflate(\substr($data, 2), self::$maxDecodedDataSize);
+        $result = @\gzinflate(\substr($data, 2), self::$maxDecodedDataSize);
         if ($result !== false) {
             return $result;
         }
