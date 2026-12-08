@@ -98,7 +98,7 @@ class Lzw implements FilterInterface
 
         $uncompData = '';
 
-        $checkSize = static function(int $size) {
+        $checkSize = static function (int $size) {
             if ($size > self::$maxDecodedDataSize) {
                 throw new LzwException(
                     'Uncompressed data length exceeds the maximum value.',
