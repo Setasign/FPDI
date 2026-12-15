@@ -25,11 +25,16 @@ class PdfDictionary extends PdfType
      * @param Tokenizer $tokenizer
      * @param StreamReader $streamReader
      * @param PdfParser $parser
+     * @param int $valueCount
      * @return bool|self
      * @throws PdfTypeException
      */
-    public static function parse(Tokenizer $tokenizer, StreamReader $streamReader, PdfParser $parser)
-    {
+    public static function parse(
+        Tokenizer $tokenizer,
+        StreamReader $streamReader,
+        PdfParser $parser,
+        int &$valueCount = 0
+    ) {
         $entries = [];
 
         while (true) {
@@ -39,7 +44,7 @@ class PdfDictionary extends PdfType
                 break;
             }
 
-            $key = $parser->readValue($token);
+            $key = $parser->readValue($token, null, $valueCount);
             if ($key === false) {
                 return false;
             }
@@ -59,7 +64,7 @@ class PdfDictionary extends PdfType
             }
 
 
-            $value = $parser->readValue();
+            $value = $parser->readValue(null, null, $valueCount);
             if ($value === false) {
                 return false;
             }
