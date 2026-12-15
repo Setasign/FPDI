@@ -72,7 +72,7 @@ class Flate implements FilterInterface
             $pos = 0;
             $maxLength = \strlen($data);
 
-            while (\inflate_get_status($c) === \ZLIB_OK) {
+            while (\in_array(\inflate_get_status($c), [\ZLIB_OK, \ZLIB_BUF_ERROR], true)) {
                 $deflated = @\inflate_add($c, \substr($data, $pos, $chunkSize));
                 if ($deflated === false) {
                     break;
