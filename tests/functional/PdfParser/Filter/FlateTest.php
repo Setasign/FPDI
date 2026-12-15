@@ -110,4 +110,21 @@ class FlateTest extends TestCase
         $stream = $reader->getPage(1)->getContentStream();
         $this->assertSame('', $stream);
     }
+
+    /**
+     * @see https://github.com/Setasign/FPDI/issues/271
+     */
+    public function testDecodeRegressionWithBufferError()
+    {
+        $body = str_repeat('0123456789', 4300);
+        $plain = str_repeat('A', 17) . $body;
+
+        $compressed = "\x78\x9c" // zlib header
+            . hex2bin('7274440300000000ffff') // 17 x "A"
+            . "\x01" . pack('vv', strlen($body), strlen($body) ^ 0xFFFF) . $body // final stored block
+            . hash('adler32', $plain, true);
+
+        $this->assertTrue(gzuncompress($compressed) === $plain);
+        $this->assertTrue((new Flate())->decode($compressed) === $plain);
+    }
 }
