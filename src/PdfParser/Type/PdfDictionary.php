@@ -25,6 +25,7 @@ class PdfDictionary extends PdfType
      * @param Tokenizer $tokenizer
      * @param StreamReader $streamReader
      * @param PdfParser $parser
+     * @param int $level
      * @param int $valueCount
      * @return bool|self
      * @throws PdfTypeException
@@ -33,6 +34,7 @@ class PdfDictionary extends PdfType
         Tokenizer $tokenizer,
         StreamReader $streamReader,
         PdfParser $parser,
+        int $level = 0,
         int &$valueCount = 0
     ) {
         $entries = [];
@@ -44,7 +46,7 @@ class PdfDictionary extends PdfType
                 break;
             }
 
-            $key = $parser->readValue($token, null, $valueCount);
+            $key = $parser->readValue($token, null, $level + 1, $valueCount);
             if ($key === false) {
                 return false;
             }
@@ -64,7 +66,7 @@ class PdfDictionary extends PdfType
             }
 
 
-            $value = $parser->readValue(null, null, $valueCount);
+            $value = $parser->readValue(null, null, $level + 1, $valueCount);
             if ($value === false) {
                 return false;
             }
