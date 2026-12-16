@@ -34,7 +34,7 @@ class PdfDictionary extends PdfType
         Tokenizer $tokenizer,
         StreamReader $streamReader,
         PdfParser $parser,
-        int &$level = 0,
+        int $level = 0,
         int &$valueCount = 0
     ) {
         $entries = [];
