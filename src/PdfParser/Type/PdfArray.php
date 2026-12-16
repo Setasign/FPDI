@@ -25,17 +25,18 @@ class PdfArray extends PdfType
      *
      * @param Tokenizer $tokenizer
      * @param PdfParser $parser
+     * @param int $level
      * @param int $valueCount
      * @return false|self
      * @throws PdfTypeException
      */
-    public static function parse(Tokenizer $tokenizer, PdfParser $parser, int &$valueCount = 0)
+    public static function parse(Tokenizer $tokenizer, PdfParser $parser, int $level = 0, int &$valueCount = 0)
     {
         $result = [];
 
         // Recurse into this function until we reach the end of the array.
         while (($token = $tokenizer->getNextToken()) !== ']') {
-            if ($token === false || ($value = $parser->readValue($token, null, $valueCount)) === false) {
+            if ($token === false || ($value = $parser->readValue($token, null, $level + 1, $valueCount)) === false) {
                 return false;
             }
 
