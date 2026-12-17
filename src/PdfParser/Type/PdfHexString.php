@@ -25,22 +25,32 @@ class PdfHexString extends PdfType
      */
     public static function parse(StreamReader $streamReader)
     {
-        $bufferOffset = $streamReader->getOffset();
+        $pos = $streamReader->getOffset();
+        $result = '';
+        $inComment = false;
 
         while (true) {
-            $buffer = $streamReader->getBuffer(false);
-            $pos = \strpos($buffer, '>', $bufferOffset);
-            if ($pos === false) {
-                if (!$streamReader->increaseLength()) {
-                    return false;
-                }
-                continue;
+            $byte = $streamReader->getByte($pos);
+            if ($byte === false) {
+                return false;
             }
 
-            break;
+            if ($inComment) {
+                if ($byte === "\r" || $byte === "\n") {
+                    $inComment = false;
+                    $result .= $byte;
+                }
+            } elseif ($byte === '%') {
+                $inComment = true;
+            } elseif ($byte === '>') {
+                break;
+            } else {
+                $result .= $byte;
+            }
+
+            $pos++;
         }
 
-        $result = \substr($buffer, $bufferOffset, $pos - $bufferOffset);
         $streamReader->setOffset($pos + 1);
 
         $v = new self();

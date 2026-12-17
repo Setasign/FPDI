@@ -27,6 +27,18 @@ class PdfHexStringTest extends TestCase
             [
                 str_repeat('01', 150) . '>',
                 PdfHexString::create(str_repeat('01', 150))
+            ],
+            [
+                "ab % a comment\n cd>",
+                PdfHexString::create("ab \n cd")
+            ],
+            [
+                "ab % comment with > inside\r\ncd>",
+                PdfHexString::create("ab \r\ncd")
+            ],
+            [
+                'ab % ' . str_repeat('x', 300) . "\ncd>",
+                PdfHexString::create("ab \ncd")
             ]
         ];
 
