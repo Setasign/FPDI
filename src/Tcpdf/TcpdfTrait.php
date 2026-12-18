@@ -24,7 +24,7 @@ trait TcpdfTrait
 {
     protected function engineInit(string $unit): void
     {
-        $unit = strtolower(trim($unit)) === '' ? 'mm' : strtolower(trim($unit));
+        $unit = \strtolower(\trim($unit)) === '' ? 'mm' : \strtolower(\trim($unit));
         $this->docunit = $unit;
         $this->eng = $this->engineNew();
 
@@ -33,7 +33,7 @@ trait TcpdfTrait
 
     private function engineNew(?\Com\Tecnick\Pdf\Encrypt\Encrypt $encrypt = null): TCPDF_ENGINE
     {
-        $eng = new class(
+        $eng = new class (
             $this->docunit,
             $this->unicode,
             $this->fontsubsetting,
@@ -58,7 +58,7 @@ trait TcpdfTrait
              */
             protected function getXObjectDict(): string
             {
-                $out = substr(parent::getXObjectDict(), 0, -2);
+                $out = \substr(parent::getXObjectDict(), 0, -2);
                 $out .= $this->fpdi->getXobjectDict();
 
                 return $out . ' >>';
@@ -93,7 +93,7 @@ trait TcpdfTrait
 
                 $notransparency = !$this->isTransparencyAllowed();
 
-                $this->page = new class(
+                $this->page = new class (
                     $this->unit,
                     $this->color,
                     $this->encrypt,
@@ -123,7 +123,7 @@ trait TcpdfTrait
                  * We hijack this class to be able to inject individual XObjects into the /Resouces dictionary
                  * of XObjects/templates created by `startTemplate()`.
                  */
-                $this->image = new class(
+                $this->image = new class (
                     kunit: $this->kunit,
                     encrypt: $this->encrypt,
                     fileHelper: $this->file,
