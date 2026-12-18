@@ -207,47 +207,47 @@ trait TcpdfTrait
     ) {
         throw new \Exception('Encryption is not implemented yet!');
 
-        if ($this->docstate >= 2) {
-            $this->Error('setProtection() must be called before adding pages');
-            return;
-        }
-
-        $permissions = array_map(
-            static fn(mixed $val): string => (string) $val,
-            is_array($_permissions) ? array_values($_permissions) : [],
-        );
-        $ownerpass = $_owner_pass === null ? md5(uniqid('tcpdf', true)) : (string) $_owner_pass;
-        // The engine deprecates the legacy RC4 modes (0 and 1); the legacy
-        // API accepted them silently, so that specific notice is muted here.
-        set_error_handler(static fn(int $_errno, string $errstr): bool => str_contains(
-            $errstr,
-            'RC4 encryption',
-        ), E_USER_DEPRECATED | E_DEPRECATED);
-        /** @var array{0: array{c: string, p: array<array-key, string>}}|null $pubkeys */
-        $pubkeys = is_array($_pubkeys) && $_pubkeys !== [] ? array_values($_pubkeys) : null;
-        try {
-            $encrypt = new \Com\Tecnick\Pdf\Encrypt\Encrypt(
-                true,
-                md5(uniqid('tcpdf_fid', true)),
-                (int) $_mode,
-                $permissions,
-                (string) $_user_pass,
-                $ownerpass,
-                $pubkeys,
-            );
-        } finally {
-            restore_error_handler();
-        }
-
-        // Encryption is constructor-bound in the engine: re-initialize it
-        // and replay the construction-time settings.
-        $family = $this->fontfamily;
-        $style = $this->fontstyle;
-        $size = $this->fontsizept;
-        // TODO: Mayee overwrite setProtection() and repeat these 3 lines??
-        $this->eng = $this->engineNew($encrypt);
-        $this->kratio = $this->eng->toPoints(1.0);
-        $this->setFont($family, $style, $size);
+//        if ($this->docstate >= 2) {
+//            $this->Error('setProtection() must be called before adding pages');
+//            return;
+//        }
+//
+//        $permissions = array_map(
+//            static fn(mixed $val): string => (string) $val,
+//            is_array($_permissions) ? array_values($_permissions) : [],
+//        );
+//        $ownerpass = $_owner_pass === null ? md5(uniqid('tcpdf', true)) : (string) $_owner_pass;
+//        // The engine deprecates the legacy RC4 modes (0 and 1); the legacy
+//        // API accepted them silently, so that specific notice is muted here.
+//        set_error_handler(static fn(int $_errno, string $errstr): bool => str_contains(
+//            $errstr,
+//            'RC4 encryption',
+//        ), E_USER_DEPRECATED | E_DEPRECATED);
+//        /** @var array{0: array{c: string, p: array<array-key, string>}}|null $pubkeys */
+//        $pubkeys = is_array($_pubkeys) && $_pubkeys !== [] ? array_values($_pubkeys) : null;
+//        try {
+//            $encrypt = new \Com\Tecnick\Pdf\Encrypt\Encrypt(
+//                true,
+//                md5(uniqid('tcpdf_fid', true)),
+//                (int) $_mode,
+//                $permissions,
+//                (string) $_user_pass,
+//                $ownerpass,
+//                $pubkeys,
+//            );
+//        } finally {
+//            restore_error_handler();
+//        }
+//
+//        // Encryption is constructor-bound in the engine: re-initialize it
+//        // and replay the construction-time settings.
+//        $family = $this->fontfamily;
+//        $style = $this->fontstyle;
+//        $size = $this->fontsizept;
+//        // TODO: Mayee overwrite setProtection() and repeat these 3 lines??
+//        $this->eng = $this->engineNew($encrypt);
+//        $this->kratio = $this->eng->toPoints(1.0);
+//        $this->setFont($family, $style, $size);
     }
 
     public function __get($name)
