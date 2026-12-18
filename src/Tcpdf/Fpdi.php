@@ -32,6 +32,10 @@ use setasign\Fpdi\PdfParser\Type\PdfTypeException;
  *
  * This class let you import pages of existing PDF documents into a reusable structure for TCPDF.
  *
+ * TODO:
+ * - Link Handling
+ * - Encryption
+ *
  * @method _encrypt_data(int $n, string $s) string
  */
 class Fpdi extends \TCPDF
@@ -40,6 +44,8 @@ class Fpdi extends \TCPDF
         writePdfType as fpdiWritePdfType;
         useImportedPage as fpdiUseImportedPage;
     }
+
+    use TcpdfTrait;
 
     /**
      * FPDI version
@@ -62,11 +68,19 @@ class Fpdi extends \TCPDF
      */
     protected $currentObjectNumber;
 
-    protected function _enddoc()
-    {
-        parent::_enddoc();
-        $this->cleanUp();
-    }
+    /**
+     * A reference to `$this->enging()->pon`.
+     *
+     * @var int
+     */
+    public $n;
+
+    /**
+     * A temporary buffer we fill through legacy `_put()` method.
+     *
+     * @var string
+     */
+    protected $tmpBuffer = '';
 
     /**
      * Get the next template id.
@@ -118,9 +132,10 @@ class Fpdi extends \TCPDF
     public function useImportedPage($pageId, $x = 0, $y = 0, $width = null, $height = null, $adjustPageSize = false)
     {
         $size = $this->fpdiUseImportedPage($pageId, $x, $y, $width, $height, $adjustPageSize);
-        if ($this->inxobj) {
+        if ($this->xobjtid) {
             $importedPage = $this->importedPages[$pageId];
-            $this->xobjects[$this->xobjid]['importedPages'][$importedPage['id']] = $pageId;
+            $this->engine()->addImportedPagesToXObject($importedPage['id'], $pageId);
+            $this->_out("\n"); // otherwise the next token will be written directly after the last "Q" operator.
         }
 
         return $size;
@@ -142,15 +157,13 @@ class Fpdi extends \TCPDF
         return $this->getImportedPageSize($tpl, $width, $height);
     }
 
-    /**
-     * @inheritdoc
-     * @return string
-     */
-    protected function _getxobjectdict()
+    public function getXobjectDict()
     {
-        $out = parent::_getxobjectdict();
-
-        foreach ($this->importedPages as $pageData) {
+        $out = '';
+        foreach ($this->importedPages as $key => $pageData) {
+            if (!isset($pageData['objectNumber'])) {
+                $this->importedPages[$key]['objectNumber'] = $pageData['objectNumber'] = ++$this->n;
+            }
             $out .= '/' . $pageData['id'] . ' ' . $pageData['objectNumber'] . ' 0 R ';
         }
 
@@ -158,14 +171,14 @@ class Fpdi extends \TCPDF
     }
 
     /**
-     * @inheritdoc
      * @throws CrossReferenceException
      * @throws PdfParserException
      */
-    protected function _putxobjects()
+    public function getOutXObjects()
     {
+        $this->tmpBuffer = '';
         foreach ($this->importedPages as $key => $pageData) {
-            $this->currentObjectNumber = $this->_newobj();
+            $this->currentObjectNumber = $this->_newobj($pageData['objectNumber']);
             $this->importedPages[$key]['objectNumber'] = $this->currentObjectNumber;
             $this->currentReaderId = $pageData['readerId'];
             $this->writePdfType($pageData['stream']);
@@ -191,21 +204,22 @@ class Fpdi extends \TCPDF
             }
         }
 
-        // let's prepare resources for imported pages in templates
-        foreach ($this->xobjects as $xObjectId => $data) {
-            if (!isset($data['importedPages'])) {
-                continue;
-            }
-
-            foreach ($data['importedPages'] as $id => $pageKey) {
-                $page = $this->importedPages[$pageKey];
-                $this->xobjects[$xObjectId]['xobjects'][$id] = ['n' => $page['objectNumber']];
-            }
-        }
-
-
-        parent::_putxobjects();
         $this->currentObjectNumber = null;
+        $out = $this->tmpBuffer;
+        $this->tmpBuffer = '';
+
+        return $out;
+    }
+
+    /**
+     * Is used by the FpdiTrait.
+     *
+     * @param string $out
+     * @return void
+     */
+    protected function _out(string $out)
+    {
+        $this->emitToPage($out);
     }
 
     /**
@@ -217,9 +231,9 @@ class Fpdi extends \TCPDF
     protected function _put($s, $newLine = true)
     {
         if ($newLine) {
-            $this->setBuffer($s . "\n");
+            $this->tmpBuffer .= $s . "\n";
         } else {
-            $this->setBuffer($s);
+            $this->tmpBuffer .= $s;
         }
     }
 
@@ -231,8 +245,10 @@ class Fpdi extends \TCPDF
      */
     protected function _newobj($objid = '')
     {
-        $this->_out($this->_getobj($objid));
-        return $this->n;
+        $objid = $objid ?: ++$this->engine()->pon;
+        $this->_put($objid . " 0 obj");
+
+        return $objid;
     }
 
     /**
@@ -243,10 +259,12 @@ class Fpdi extends \TCPDF
      */
     protected function writePdfType(PdfType $value)
     {
-        if (!$this->encrypted) {
+        if ($this->engine()->encrypt->getEncryptionData()['encrypted'] === false) {
             $this->fpdiWritePdfType($value);
             return;
         }
+
+        throw new \Exception('Encryption is not implemented yet!');
 
         if ($value instanceof PdfString) {
             $string = PdfString::unescape($value->value);
@@ -289,6 +307,8 @@ class Fpdi extends \TCPDF
      */
     protected function adjustLastLink($externalLink, $xPt, $scaleX, $yPt, $newHeightPt, $scaleY, $importedPage)
     {
+        throw new \Exception('Link handling is not implemented yet!');
+
         $parser = $this->getPdfReader($importedPage['readerId'])->getParser();
 
         if ($this->inxobj) {
@@ -387,5 +407,35 @@ class Fpdi extends \TCPDF
 //
 //            ????? = $quadPoints;
 //        }
+    }
+
+    /**
+     * Set the minimal PDF version.
+     *
+     * @param string $pdfVersion
+     */
+    protected function setMinPdfVersion($pdfVersion)
+    {
+        if (\version_compare($pdfVersion, $this->engine()->getPdfVersion(), '>')) {
+            $this->engine()->setPDFVersion($pdfVersion);
+        }
+    }
+
+    /**
+     * @param $format
+     * @param $orientation
+     * @return void
+     * @throws \Com\Tecnick\Pdf\Page\Exception
+     */
+    protected function setPageFormat($format, $orientation)
+    {
+        $page = $this->engine()->page;
+
+        $width = $format['width'] * $this->k;
+        $heigth = $format['height'] * $this->k;
+        $page->setPagePWidth($width);
+        $page->setPagePHeight($heigth);
+
+        $page->injectPageBoxes($page->setPageBoxes($width, $heigth));
     }
 }
