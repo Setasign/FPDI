@@ -17,10 +17,10 @@ class TcpdfTest extends \setasign\Fpdi\functional\LinkHandling\AbstractTest
         $pdf->setPrintHeader(false);
         $pdf->setPrintFooter(false);
 
-        $ref = new ReflectionClass($pdf);
-        $prop = $ref->getProperty('tcpdflink');
-        $prop->setAccessible(true);
-        $prop->setValue($pdf, false);
+//        $ref = new ReflectionClass($pdf);
+//        $prop = $ref->getProperty('tcpdflink');
+//        $prop->setAccessible(true);
+//        $prop->setValue($pdf, false);
 
         return $pdf;
     }
