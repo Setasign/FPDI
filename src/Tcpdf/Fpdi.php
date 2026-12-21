@@ -10,20 +10,20 @@
 
 namespace setasign\Fpdi\Tcpdf;
 
-use setasign\Fpdi\FpdiException;
+//use setasign\Fpdi\FpdiException;
 use setasign\Fpdi\FpdiTrait;
 use setasign\Fpdi\PdfParser\CrossReference\CrossReferenceException;
-use setasign\Fpdi\PdfParser\Filter\AsciiHex;
+//use setasign\Fpdi\PdfParser\Filter\AsciiHex;
 use setasign\Fpdi\PdfParser\PdfParserException;
-use setasign\Fpdi\PdfParser\Type\PdfArray;
-use setasign\Fpdi\PdfParser\Type\PdfDictionary;
-use setasign\Fpdi\PdfParser\Type\PdfHexString;
+//use setasign\Fpdi\PdfParser\Type\PdfArray;
+//use setasign\Fpdi\PdfParser\Type\PdfDictionary;
+//use setasign\Fpdi\PdfParser\Type\PdfHexString;
 use setasign\Fpdi\PdfParser\Type\PdfIndirectObject;
-use setasign\Fpdi\PdfParser\Type\PdfName;
+//use setasign\Fpdi\PdfParser\Type\PdfName;
 use setasign\Fpdi\PdfParser\Type\PdfNull;
-use setasign\Fpdi\PdfParser\Type\PdfNumeric;
-use setasign\Fpdi\PdfParser\Type\PdfStream;
-use setasign\Fpdi\PdfParser\Type\PdfString;
+//use setasign\Fpdi\PdfParser\Type\PdfNumeric;
+//use setasign\Fpdi\PdfParser\Type\PdfStream;
+//use setasign\Fpdi\PdfParser\Type\PdfString;
 use setasign\Fpdi\PdfParser\Type\PdfType;
 use setasign\Fpdi\PdfParser\Type\PdfTypeException;
 
@@ -335,7 +335,7 @@ class Fpdi extends \TCPDF
     protected function adjustLastLink($externalLink, $xPt, $scaleX, $yPt, $newHeightPt, $scaleY, $importedPage)
     {
         throw new \Exception('Link handling is not implemented yet!');
-//
+
 //        $parser = $this->getPdfReader($importedPage['readerId'])->getParser();
 //
 //        if ($this->inxobj) {

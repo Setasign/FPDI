@@ -154,4 +154,4 @@ class Engine extends TCPDF_ENGINE
     {
         $this->xobjects[$this->xobjtid]['xobject'][$name] = $pageId;
     }
-};
+}
