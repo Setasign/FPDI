@@ -36,6 +36,8 @@ class TcpdfTest extends \setasign\Fpdi\functional\LinkHandling\AbstractTest
 
     public function testImportWithLinkInTemplate()
     {
+        $this->markTestSkipped('Currently TCPDF v7 does not support links in templates.');
+
         $pdf = $this->getInstance();
         $pdf->AddPage();
 
@@ -43,6 +45,7 @@ class TcpdfTest extends \setasign\Fpdi\functional\LinkHandling\AbstractTest
         $pdf->setSourceFile(__DIR__ . '/../../_files/pdfs/links/links.pdf');
         $tplId = $pdf->importPage(1, PageBoundaries::CROP_BOX, true, true);
         $pdf->useTemplate($tplId, 10, 10, 100, 200);
+        $pdf->Write(0, 'Test');
         $pdf->endTemplate();
 
         $pdf->printTemplate($mainTplId, 10, 10, 100, 100);

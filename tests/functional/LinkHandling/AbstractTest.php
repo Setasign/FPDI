@@ -145,7 +145,7 @@ abstract class AbstractTest extends TestCase
         $pdf->Rect(20, 20, 100, 100);
 
         $pdfString = $this->save($pdf);
-//        file_put_contents(__DIR__ . '/test.pdf', $pdfString);
+        file_put_contents(__DIR__ . '/test.pdf', $pdfString);
 
         $expectedLinks = [
             [
@@ -396,10 +396,10 @@ abstract class AbstractTest extends TestCase
             ],
         ];
 
-        // TCPDF is a bit off to FPDF behavior
+        // TCPDF behavior of Write() changed from v6 to v7 and the whole width is used.
         if ($pdf instanceof \TCPDF) {
-            $expectedLinks[0]['rect'] = [31.185, 792.430772, 125.205, 806.302772];
-            $expectedLinks[2]['rect'] = [17.008228, 480.623291, 81.700228, 494.495291];
+            $expectedLinks[0]['rect'] = [31.185, 792.430772, 564.091, 813.54];
+            $expectedLinks[2]['rect'] = [31.185, 480.623291, 564.091, 501.73252];
             unset($expectedLinks[1]['quadPoints']);
         }
 

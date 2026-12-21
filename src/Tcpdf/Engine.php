@@ -154,4 +154,15 @@ class Engine extends TCPDF_ENGINE
     {
         $this->xobjects[$this->xobjtid]['xobject'][$name] = $pageId;
     }
+
+    public function &getReferenceToLastAnnotation()
+    {
+        if ($this->xobjtid) {
+            $lastAnnotationKey = \array_key_last($this->xobjects[$this->xobjtid]['annotations']);
+            return $this->xobjects[$this->xobjtid]['annotations'][$lastAnnotationKey];
+        } else {
+            $lastAnnotationKey = \array_key_last($this->annotation);
+            return $this->annotation[$lastAnnotationKey];
+        }
+    }
 }
