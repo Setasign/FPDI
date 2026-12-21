@@ -10,11 +10,6 @@
 
 namespace setasign\Fpdi\Tcpdf;
 
-use Com\Tecnick\Pdf\Cache\CacheInterface as ObjExtCache;
-use Com\Tecnick\Pdf\Encrypt\Encrypt as ObjEncrypt;
-use Com\Tecnick\Pdf\Image\Import as ObjImage;
-use Com\Tecnick\Pdf\Page\Page as ObjPage;
-use Com\Tecnick\Pdf\Page\PageBoxType;
 use TCPDF_ENGINE;
 
 /**
