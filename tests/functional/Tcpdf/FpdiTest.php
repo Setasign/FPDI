@@ -171,4 +171,24 @@ class FpdiTest extends TestCase
 
         $this->assertTrue(unlink($tmpName));
     }
+
+    public function testEncryption()
+    {
+        $pdf = $this->getInstance('P', 'pt');
+        $pdf->setPrintHeader(false);
+        $pdf->setPrintFooter(false);
+        $pdf->setProtection([], '', 'ownerpassword', 4);
+
+        $pdf->setSourceFile(__DIR__ . '/../../_files/pdfs/Noisy-Tube.pdf');
+        $pdf->AddPage();
+        $pdf->useTemplate($pdf->importPage(1));
+
+        $pdfString = $pdf->Output('doc.pdf', 'S');
+//        file_put_contents('tcpdf-enc.pdf', $pdfString);
+
+        $parser = new PdfParser(StreamReader::createByString($pdfString));
+        $this->expectException(CrossReferenceException::class);
+        $this->expectExceptionCode(CrossReferenceException::ENCRYPTED);
+        $parser->getCatalog();
+    }
 }

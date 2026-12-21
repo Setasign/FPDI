@@ -13,17 +13,17 @@ namespace setasign\Fpdi\Tcpdf;
 //use setasign\Fpdi\FpdiException;
 use setasign\Fpdi\FpdiTrait;
 use setasign\Fpdi\PdfParser\CrossReference\CrossReferenceException;
-//use setasign\Fpdi\PdfParser\Filter\AsciiHex;
+use setasign\Fpdi\PdfParser\Filter\AsciiHex;
 use setasign\Fpdi\PdfParser\PdfParserException;
 //use setasign\Fpdi\PdfParser\Type\PdfArray;
 //use setasign\Fpdi\PdfParser\Type\PdfDictionary;
-//use setasign\Fpdi\PdfParser\Type\PdfHexString;
+use setasign\Fpdi\PdfParser\Type\PdfHexString;
 use setasign\Fpdi\PdfParser\Type\PdfIndirectObject;
 //use setasign\Fpdi\PdfParser\Type\PdfName;
 use setasign\Fpdi\PdfParser\Type\PdfNull;
-//use setasign\Fpdi\PdfParser\Type\PdfNumeric;
-//use setasign\Fpdi\PdfParser\Type\PdfStream;
-//use setasign\Fpdi\PdfParser\Type\PdfString;
+use setasign\Fpdi\PdfParser\Type\PdfNumeric;
+use setasign\Fpdi\PdfParser\Type\PdfStream;
+use setasign\Fpdi\PdfParser\Type\PdfString;
 use setasign\Fpdi\PdfParser\Type\PdfType;
 use setasign\Fpdi\PdfParser\Type\PdfTypeException;
 
@@ -34,7 +34,6 @@ use setasign\Fpdi\PdfParser\Type\PdfTypeException;
  *
  * TODO:
  * - Link Handling
- * - Encryption
  *
  * @method _encrypt_data(int $n, string $s) string
  * @property int $hPt
@@ -85,6 +84,16 @@ class Fpdi extends \TCPDF
      */
     protected $tmpBuffer = '';
 
+    public function __get($name)
+    {
+        return match ($name) {
+            'hPt' => $this->getPageHeight() * $this->kratio,
+            'k' => $this->kratio,
+            'compress' => $this->getFpdiEngine()->getCompress(),
+            default => parent::__get($name)
+        };
+    }
+
     /**
      * Get the next template id.
      *
@@ -95,28 +104,19 @@ class Fpdi extends \TCPDF
         return $this->templateId++;
     }
 
-    public function __get($name)
-    {
-        return match ($name) {
-            'hPt' => $this->getPageHeight() * $this->kratio,
-            'k' => $this->kratio,
-            'compress' => $this->engine()->getCompress(),
-            default => parent::__get($name)
-        };
-    }
-
     /**
-     * Overwritten for correct return type.
+     * For type safety we implement this method when accessing the engine instance.
      *
      * @return Engine
      */
-    protected function engine(): Engine
+    protected function getFpdiEngine(): Engine
     {
-        if (!$this->eng instanceof Engine) {
-            throw new \RuntimeException('TCPDF engine is not initialized');
+        $engine = $this->engine();
+        if (!$engine instanceof Engine) {
+            throw new \RuntimeException('Engine seems to be of the wrong instance!');
         }
 
-        return $this->eng;
+        return $engine;
     }
 
     /**
@@ -161,7 +161,7 @@ class Fpdi extends \TCPDF
         $size = $this->fpdiUseImportedPage($pageId, $x, $y, $width, $height, $adjustPageSize);
         if ($this->xobjtid) {
             $importedPage = $this->importedPages[$pageId];
-            $this->engine()->addImportedPagesToXObject($importedPage['id'], $pageId);
+            $this->getFpdiEngine()->addImportedPagesToXObject($importedPage['id'], $pageId);
             $this->_out("\n"); // otherwise the next token will be written directly after the last "Q" operator.
         }
 
@@ -272,7 +272,7 @@ class Fpdi extends \TCPDF
      */
     protected function _newobj($objid = '')
     {
-        $objid = $objid ?: ++$this->engine()->pon;
+        $objid = $objid ?: ++$this->getFpdiEngine()->pon;
         $this->_put($objid . " 0 obj");
 
         return $objid;
@@ -286,36 +286,31 @@ class Fpdi extends \TCPDF
      */
     protected function writePdfType(PdfType $value)
     {
-        if ($this->engine()->encrypt->getEncryptionData()['encrypted'] === false) {
+        if ($this->getFpdiEngine()->encrypt->getEncryptionData()['encrypted'] === false) {
             $this->fpdiWritePdfType($value);
             return;
         }
 
-        throw new \Exception('Encryption is not implemented yet!');
+        if ($value instanceof PdfString) {
+            $string = PdfString::unescape($value->value);
+            $string = $this->getFpdiEngine()->encrypt->encryptString($string, $this->currentObjectNumber);
+            $value->value = PdfString::escape($string);
+        } elseif ($value instanceof PdfHexString) {
+            $filter = new AsciiHex();
+            $string = $filter->decode($value->value);
+            $string = $this->getFpdiEngine()->encrypt->encryptString($string, $this->currentObjectNumber);
+            $value->value = $filter->encode($string, true);
+        } elseif ($value instanceof PdfStream) {
+            $stream = $value->getStream();
+            $stream = $this->getFpdiEngine()->encrypt->encryptString($stream, $this->currentObjectNumber);
+            $dictionary = $value->value;
+            $dictionary->value['Length'] = PdfNumeric::create(\strlen($stream));
+            $value = PdfStream::create($dictionary, $stream);
+        } elseif ($value instanceof PdfIndirectObject) {
+            $this->currentObjectNumber = $this->objectMap[$this->currentReaderId][$value->objectNumber];
+        }
 
-//        if ($value instanceof PdfString) {
-//            $string = PdfString::unescape($value->value);
-//            $string = $this->_encrypt_data($this->currentObjectNumber, $string);
-//            $value->value = PdfString::escape($string);
-//        } elseif ($value instanceof PdfHexString) {
-//            $filter = new AsciiHex();
-//            $string = $filter->decode($value->value);
-//            $string = $this->_encrypt_data($this->currentObjectNumber, $string);
-//            $value->value = $filter->encode($string, true);
-//        } elseif ($value instanceof PdfStream) {
-//            $stream = $value->getStream();
-//            $stream = $this->_encrypt_data($this->currentObjectNumber, $stream);
-//            $dictionary = $value->value;
-//            $dictionary->value['Length'] = PdfNumeric::create(\strlen($stream));
-//            $value = PdfStream::create($dictionary, $stream);
-//        } elseif ($value instanceof PdfIndirectObject) {
-//            /**
-//             * @var PdfIndirectObject $value
-//             */
-//            $this->currentObjectNumber = $this->objectMap[$this->currentReaderId][$value->objectNumber];
-//        }
-//
-//        $this->fpdiWritePdfType($value);
+        $this->fpdiWritePdfType($value);
     }
 
     /**
@@ -443,8 +438,8 @@ class Fpdi extends \TCPDF
      */
     protected function setMinPdfVersion($pdfVersion)
     {
-        if (\version_compare($pdfVersion, $this->engine()->getPdfVersion(), '>')) {
-            $this->engine()->setPDFVersion($pdfVersion);
+        if (\version_compare($pdfVersion, $this->getFpdiEngine()->getPdfVersion(), '>')) {
+            $this->getFpdiEngine()->setPDFVersion($pdfVersion);
         }
     }
 
@@ -456,7 +451,7 @@ class Fpdi extends \TCPDF
      */
     protected function setPageFormat($format, $orientation)
     {
-        $page = $this->engine()->page;
+        $page = $this->getFpdiEngine()->page;
 
         $width = $format['width'] * $this->k;
         $heigth = $format['height'] * $this->k;
