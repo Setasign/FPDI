@@ -37,6 +37,9 @@ use setasign\Fpdi\PdfParser\Type\PdfTypeException;
  * - Encryption
  *
  * @method _encrypt_data(int $n, string $s) string
+ * @property int $hPt
+ * @property float|int $k
+ * @property bool $compress
  */
 class Fpdi extends \TCPDF
 {
@@ -90,6 +93,30 @@ class Fpdi extends \TCPDF
     protected function getNextTemplateId()
     {
         return $this->templateId++;
+    }
+
+    public function __get($name)
+    {
+        return match ($name) {
+            'hPt' => $this->getPageHeight() * $this->kratio,
+            'k' => $this->kratio,
+            'compress' => $this->engine()->getCompress(),
+            default => parent::__get($name)
+        };
+    }
+
+    /**
+     * Overwritten for correct return type.
+     *
+     * @return Engine
+     */
+    protected function engine(): Engine
+    {
+        if (!$this->eng instanceof Engine) {
+            throw new \RuntimeException('TCPDF engine is not initialized');
+        }
+
+        return $this->eng;
     }
 
     /**
@@ -266,29 +293,29 @@ class Fpdi extends \TCPDF
 
         throw new \Exception('Encryption is not implemented yet!');
 
-        if ($value instanceof PdfString) {
-            $string = PdfString::unescape($value->value);
-            $string = $this->_encrypt_data($this->currentObjectNumber, $string);
-            $value->value = PdfString::escape($string);
-        } elseif ($value instanceof PdfHexString) {
-            $filter = new AsciiHex();
-            $string = $filter->decode($value->value);
-            $string = $this->_encrypt_data($this->currentObjectNumber, $string);
-            $value->value = $filter->encode($string, true);
-        } elseif ($value instanceof PdfStream) {
-            $stream = $value->getStream();
-            $stream = $this->_encrypt_data($this->currentObjectNumber, $stream);
-            $dictionary = $value->value;
-            $dictionary->value['Length'] = PdfNumeric::create(\strlen($stream));
-            $value = PdfStream::create($dictionary, $stream);
-        } elseif ($value instanceof PdfIndirectObject) {
-            /**
-             * @var PdfIndirectObject $value
-             */
-            $this->currentObjectNumber = $this->objectMap[$this->currentReaderId][$value->objectNumber];
-        }
-
-        $this->fpdiWritePdfType($value);
+//        if ($value instanceof PdfString) {
+//            $string = PdfString::unescape($value->value);
+//            $string = $this->_encrypt_data($this->currentObjectNumber, $string);
+//            $value->value = PdfString::escape($string);
+//        } elseif ($value instanceof PdfHexString) {
+//            $filter = new AsciiHex();
+//            $string = $filter->decode($value->value);
+//            $string = $this->_encrypt_data($this->currentObjectNumber, $string);
+//            $value->value = $filter->encode($string, true);
+//        } elseif ($value instanceof PdfStream) {
+//            $stream = $value->getStream();
+//            $stream = $this->_encrypt_data($this->currentObjectNumber, $stream);
+//            $dictionary = $value->value;
+//            $dictionary->value['Length'] = PdfNumeric::create(\strlen($stream));
+//            $value = PdfStream::create($dictionary, $stream);
+//        } elseif ($value instanceof PdfIndirectObject) {
+//            /**
+//             * @var PdfIndirectObject $value
+//             */
+//            $this->currentObjectNumber = $this->objectMap[$this->currentReaderId][$value->objectNumber];
+//        }
+//
+//        $this->fpdiWritePdfType($value);
     }
 
     /**
@@ -308,105 +335,105 @@ class Fpdi extends \TCPDF
     protected function adjustLastLink($externalLink, $xPt, $scaleX, $yPt, $newHeightPt, $scaleY, $importedPage)
     {
         throw new \Exception('Link handling is not implemented yet!');
-
-        $parser = $this->getPdfReader($importedPage['readerId'])->getParser();
-
-        if ($this->inxobj) {
-            // store parameters for later use on template
-            $lastAnnotationKey = \count($this->xobjects[$this->xobjid]['annotations']) - 1;
-            $lastAnnotationOpt = &$this->xobjects[$this->xobjid]['annotations'][$lastAnnotationKey]['opt'];
-        } else {
-            $lastAnnotationKey = \count($this->PageAnnots[$this->page]) - 1;
-            $lastAnnotationOpt = &$this->PageAnnots[$this->page][$lastAnnotationKey]['opt'];
-        }
-
-        // ensure we have a default value - otherwise TCPDF will set it to 4 throughout
-        $lastAnnotationOpt['f'] = 0;
-
-        // values in this dictonary are all direct objects and we don't need to resolve them here again.
-        $values = $externalLink['pdfObject']->value;
-
-        foreach ($values as $key => $value) {
-            try {
-                switch ($key) {
-                    case 'BS':
-                        $value = PdfDictionary::ensure($value);
-                        $bs = [];
-                        if (isset($value->value['W'])) {
-                            $bs['w'] = PdfNumeric::ensure($value->value['W'])->value;
-                        }
-
-                        if (isset($value->value['S'])) {
-                            $bs['s'] = PdfName::ensure($value->value['S'])->value;
-                        }
-
-                        if (isset($value->value['D'])) {
-                            $d = [];
-                            foreach (PdfArray::ensure($value->value['D'])->value as $item) {
-                                $d[] = PdfNumeric::ensure($item)->value;
-                            }
-                            $bs['d'] = $d;
-                        }
-
-                        $lastAnnotationOpt['bs'] = $bs;
-                        break;
-
-                    case 'Border':
-                        $borderArray = PdfArray::ensure($value)->value;
-                        if (\count($borderArray) < 3) {
-                            continue 2;
-                        }
-
-                        $border = [
-                            PdfNumeric::ensure($borderArray[0])->value,
-                            PdfNumeric::ensure($borderArray[1])->value,
-                            PdfNumeric::ensure($borderArray[2])->value,
-                        ];
-                        if (isset($borderArray[3])) {
-                            $dashArray = [];
-                            foreach (PdfArray::ensure($borderArray[3])->value as $item) {
-                                $dashArray[] = PdfNumeric::ensure($item)->value;
-                            }
-                            $border[] = $dashArray;
-                        }
-
-                        $lastAnnotationOpt['border'] = $border;
-                        break;
-
-                    case 'C':
-                        $c = [];
-                        $colors = PdfArray::ensure(PdfType::resolve($value, $parser))->value;
-                        $m = \count($colors) === 4 ? 100 : 255;
-                        foreach ($colors as $item) {
-                            $c[] = PdfNumeric::ensure($item)->value * $m;
-                        }
-                        $lastAnnotationOpt['c'] = $c;
-                        break;
-
-                    case 'F':
-                        $lastAnnotationOpt['f'] = $value->value;
-                        break;
-
-                    case 'BE':
-                        // is broken in current TCPDF version: "bc" key is checked but "bs" is used.
-                        break;
-                }
-            // let's silence invalid/not supported values
-            } catch (FpdiException $e) {
-                continue;
-            }
-        }
-
-        // QuadPoints are not supported by TCPDF
-//        if (count($externalLink['quadPoints']) > 0) {
-//            $quadPoints = [];
-//            for ($i = 0, $n = count($externalLink['quadPoints']); $i < $n; $i += 2) {
-//                $quadPoints[] = $xPt + $externalLink['quadPoints'][$i] * $scaleX;
-//                $quadPoints[] = $this->hPt - $yPt - $newHeightPt + $externalLink['quadPoints'][$i + 1] * $scaleY;
-//            }
 //
-//            ????? = $quadPoints;
+//        $parser = $this->getPdfReader($importedPage['readerId'])->getParser();
+//
+//        if ($this->inxobj) {
+//            // store parameters for later use on template
+//            $lastAnnotationKey = \count($this->xobjects[$this->xobjid]['annotations']) - 1;
+//            $lastAnnotationOpt = &$this->xobjects[$this->xobjid]['annotations'][$lastAnnotationKey]['opt'];
+//        } else {
+//            $lastAnnotationKey = \count($this->PageAnnots[$this->page]) - 1;
+//            $lastAnnotationOpt = &$this->PageAnnots[$this->page][$lastAnnotationKey]['opt'];
 //        }
+//
+//        // ensure we have a default value - otherwise TCPDF will set it to 4 throughout
+//        $lastAnnotationOpt['f'] = 0;
+//
+//        // values in this dictonary are all direct objects and we don't need to resolve them here again.
+//        $values = $externalLink['pdfObject']->value;
+//
+//        foreach ($values as $key => $value) {
+//            try {
+//                switch ($key) {
+//                    case 'BS':
+//                        $value = PdfDictionary::ensure($value);
+//                        $bs = [];
+//                        if (isset($value->value['W'])) {
+//                            $bs['w'] = PdfNumeric::ensure($value->value['W'])->value;
+//                        }
+//
+//                        if (isset($value->value['S'])) {
+//                            $bs['s'] = PdfName::ensure($value->value['S'])->value;
+//                        }
+//
+//                        if (isset($value->value['D'])) {
+//                            $d = [];
+//                            foreach (PdfArray::ensure($value->value['D'])->value as $item) {
+//                                $d[] = PdfNumeric::ensure($item)->value;
+//                            }
+//                            $bs['d'] = $d;
+//                        }
+//
+//                        $lastAnnotationOpt['bs'] = $bs;
+//                        break;
+//
+//                    case 'Border':
+//                        $borderArray = PdfArray::ensure($value)->value;
+//                        if (\count($borderArray) < 3) {
+//                            continue 2;
+//                        }
+//
+//                        $border = [
+//                            PdfNumeric::ensure($borderArray[0])->value,
+//                            PdfNumeric::ensure($borderArray[1])->value,
+//                            PdfNumeric::ensure($borderArray[2])->value,
+//                        ];
+//                        if (isset($borderArray[3])) {
+//                            $dashArray = [];
+//                            foreach (PdfArray::ensure($borderArray[3])->value as $item) {
+//                                $dashArray[] = PdfNumeric::ensure($item)->value;
+//                            }
+//                            $border[] = $dashArray;
+//                        }
+//
+//                        $lastAnnotationOpt['border'] = $border;
+//                        break;
+//
+//                    case 'C':
+//                        $c = [];
+//                        $colors = PdfArray::ensure(PdfType::resolve($value, $parser))->value;
+//                        $m = \count($colors) === 4 ? 100 : 255;
+//                        foreach ($colors as $item) {
+//                            $c[] = PdfNumeric::ensure($item)->value * $m;
+//                        }
+//                        $lastAnnotationOpt['c'] = $c;
+//                        break;
+//
+//                    case 'F':
+//                        $lastAnnotationOpt['f'] = $value->value;
+//                        break;
+//
+//                    case 'BE':
+//                        // is broken in current TCPDF version: "bc" key is checked but "bs" is used.
+//                        break;
+//                }
+//            // let's silence invalid/not supported values
+//            } catch (FpdiException $e) {
+//                continue;
+//            }
+//        }
+//
+//        // QuadPoints are not supported by TCPDF
+////        if (count($externalLink['quadPoints']) > 0) {
+////            $quadPoints = [];
+////            for ($i = 0, $n = count($externalLink['quadPoints']); $i < $n; $i += 2) {
+////                $quadPoints[] = $xPt + $externalLink['quadPoints'][$i] * $scaleX;
+////                $quadPoints[] = $this->hPt - $yPt - $newHeightPt + $externalLink['quadPoints'][$i + 1] * $scaleY;
+////            }
+////
+////            ????? = $quadPoints;
+////        }
     }
 
     /**
@@ -436,6 +463,7 @@ class Fpdi extends \TCPDF
         $page->setPagePWidth($width);
         $page->setPagePHeight($heigth);
 
+        /** @phpstan-ignore method.notFound */
         $page->injectPageBoxes($page->setPageBoxes($width, $heigth));
     }
 }

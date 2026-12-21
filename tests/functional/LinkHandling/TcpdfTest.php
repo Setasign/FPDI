@@ -13,6 +13,10 @@ class TcpdfTest extends \setasign\Fpdi\functional\LinkHandling\AbstractTest
 {
     protected function getInstance($orientation = 'P', $unit = 'mm', $size = 'A4')
     {
+        if (!defined('K_PATH_FONTS')) {
+            define('K_PATH_FONTS', \realpath(__DIR__ . '/../../_files/tcpdf-fonts/'));
+        }
+
         $pdf = new Fpdi($orientation, $unit, $size);
         $pdf->setPrintHeader(false);
         $pdf->setPrintFooter(false);
