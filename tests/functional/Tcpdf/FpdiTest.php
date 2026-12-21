@@ -13,9 +13,18 @@ use setasign\Fpdi\Tcpdf\Fpdi;
 
 class FpdiTest extends TestCase
 {
+    public function getInstance($orientation = 'P', $unit = 'mm'): Fpdi
+    {
+        if (!defined('K_PATH_FONTS')) {
+            define('K_PATH_FONTS', \realpath(__DIR__ . '/../../_files/tcpdf-fonts/'));
+        }
+
+        return new Fpdi($orientation, $unit);
+    }
+
     public function testReturnValueOfUseTemplate()
     {
-        $pdf = new Fpdi('P', 'pt');
+        $pdf = $this->getInstance('P', 'pt');
         $pdf->setSourceFile(__DIR__ . '/../../_files/pdfs/Noisy-Tube.pdf');
         $pageId = $pdf->importPage(1);
 
@@ -32,7 +41,7 @@ class FpdiTest extends TestCase
 
     public function testImportedPageInTemplate()
     {
-        $pdf = new Fpdi('P', 'pt');
+        $pdf = $this->getInstance('P', 'pt');
         $pdf->setPrintHeader(false);
         $pdf->setPrintFooter(false);
         $pdf->setSourceFile(__DIR__ . '/../../_files/pdfs/Noisy-Tube.pdf');
@@ -88,7 +97,7 @@ class FpdiTest extends TestCase
 
     public function testBehaviourOnCompressedXref()
     {
-        $pdf = new Fpdi('P', 'pt');
+        $pdf = $this->getInstance('P', 'pt');
         $this->expectException(CrossReferenceException::class);
         $this->expectExceptionCode(CrossReferenceException::COMPRESSED_XREF);
         $pdf->setSourceFile(__DIR__ . '/../../_files/pdfs/compressed-xref.pdf');
@@ -96,7 +105,7 @@ class FpdiTest extends TestCase
 
     public function testHandlingOfNoneExistingReferencedObjects()
     {
-        $pdf = new Fpdi('P', 'pt');
+        $pdf = $this->getInstance('P', 'pt');
         $pdf->setPrintHeader(false);
         $pdf->setPrintFooter(false);
         $pdf->setSourceFile(__DIR__ . '/../../_files/pdfs/ReferencesToInvalidObjects.pdf');
@@ -117,7 +126,7 @@ class FpdiTest extends TestCase
 
     public function testSetSourceFileWithoutUsingIt()
     {
-        $pdf = new Fpdi('P', 'pt');
+        $pdf = $this->getInstance('P', 'pt');
         $pdf->setPrintHeader(false);
         $pdf->setPrintFooter(false);
         $pdf->setSourceFile(__DIR__ . '/../../_files/pdfs/Noisy-Tube.pdf');
@@ -132,7 +141,7 @@ class FpdiTest extends TestCase
     public function testStreamHandleIsOpen()
     {
         copy(__DIR__ . '/../../_files/pdfs/Noisy-Tube.pdf', 'test.pdf');
-        $pdf = new Fpdi();
+        $pdf = $this->getInstance();
         $pdf->setSourceFile('test.pdf');
 
         try {
@@ -149,7 +158,7 @@ class FpdiTest extends TestCase
     {
         $tmpName = tempnam(sys_get_temp_dir(), 'fpdi-test');
         copy(__DIR__ . '/../../_files/pdfs/Noisy-Tube.pdf', $tmpName);
-        $pdf = new Fpdi();
+        $pdf = $this->getInstance();
         $pdf->setSourceFile($tmpName);
         $tpl = $pdf->importPage(1);
         $pdf->AddPage();

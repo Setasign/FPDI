@@ -18,6 +18,10 @@ class TcpdfTest extends VisualTestCase
 
     public function getInstance($unit = 'pt')
     {
+        if (!defined('K_PATH_FONTS')) {
+            define('K_PATH_FONTS', \realpath(__DIR__ . '/../../_files/tcpdf-fonts/'));
+        }
+
         $tcpdf = new Fpdi('P', $unit);
         $tcpdf->setPrintHeader(false);
         $tcpdf->setPrintFooter(false);

@@ -61,20 +61,6 @@
             "@composer --working-dir=vendor-bin/phpstan update"
         ],
 
-        "cbf": "@php vendor-bin/phpcs/vendor/bin/phpcbf",
-
-
-        "tc-lib-pdf-fonts": [
-            "[ -d vendor/tecnickcom/tc-lib-pdf-font ] && make -C vendor/tecnickcom/tc-lib-pdf-font deps fonts || true"
-        ],
-        "post-install-cmd": [
-            "@tc-lib-pdf-fonts"
-        ],
-        "post-update-cmd": [
-            "@tc-lib-pdf-fonts"
-        ],
-        "post-autoload-dump": [
-            "@tc-lib-pdf-fonts"
-        ]
+        "cbf": "@php vendor-bin/phpcs/vendor/bin/phpcbf"
     }
 }
