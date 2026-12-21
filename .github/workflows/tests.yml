@@ -10,39 +10,11 @@ permissions: {}
 
 jobs:
   tests:
-    name: Run PHP Unit tests
+    name: Run PHP Unit tests (>= 8.2)
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        php: ['7.2', '7.3']
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-
-      - name: Install mupdf and imagemagick
-        run: sudo apt-get install mupdf-tools imagemagick
-
-      - name: Install php
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: "${{ matrix.php }}"
-          coverage: none
-
-      - name: Install dependencies
-        run: composer update --dev --no-interaction --prefer-dist --no-progress --no-suggest --ansi
-
-      - name: Run phpunit
-        run: |
-          ./vendor/bin/phpunit
-
-  testsPhp74and8:
-    name: Run PHP Unit tests (>= 7.4)
-    runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        php: ['7.4', '8.0', '8.1', '8.2', '8.3', '8.4', '8.5', '8.6']
+        php: ['8.2', '8.3', '8.4', '8.5', '8.6']
     steps:
       - name: Checkout
         uses: actions/checkout@v6

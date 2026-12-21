@@ -16,6 +16,10 @@ class ConcatTest extends \setasign\Fpdi\visual\ConcatTest
      */
     public function createPDF($inputData, $outputFile)
     {
+        if (!defined('K_PATH_FONTS')) {
+            define('K_PATH_FONTS', \realpath(__DIR__ . '/../../_files/tcpdf-fonts/'));
+        }
+
         $pdf = new Fpdi();
         $pdf->setPrintHeader(false);
         $pdf->setPrintFooter(false);

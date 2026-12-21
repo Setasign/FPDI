@@ -32,7 +32,13 @@ use setasign\Fpdi\PdfParser\Type\PdfTypeException;
  *
  * This class let you import pages of existing PDF documents into a reusable structure for TCPDF.
  *
+ * TODO:
+ * - Link Handling
+ *
  * @method _encrypt_data(int $n, string $s) string
+ * @property int $hPt
+ * @property float|int $k
+ * @property bool $compress
  */
 class Fpdi extends \TCPDF
 {
@@ -40,6 +46,8 @@ class Fpdi extends \TCPDF
         writePdfType as fpdiWritePdfType;
         useImportedPage as fpdiUseImportedPage;
     }
+
+    use TcpdfTrait;
 
     /**
      * FPDI version
@@ -62,10 +70,28 @@ class Fpdi extends \TCPDF
      */
     protected $currentObjectNumber;
 
-    protected function _enddoc()
+    /**
+     * A reference to `$this->enging()->pon`.
+     *
+     * @var int
+     */
+    public $n;
+
+    /**
+     * A temporary buffer we fill through legacy `_put()` method.
+     *
+     * @var string
+     */
+    protected $tmpBuffer = '';
+
+    public function __get($name)
     {
-        parent::_enddoc();
-        $this->cleanUp();
+        return match ($name) {
+            'hPt' => $this->getPageHeight() * $this->kratio,
+            'k' => $this->kratio,
+            'compress' => $this->getFpdiEngine()->getCompress(),
+            default => parent::__get($name)
+        };
     }
 
     /**
@@ -76,6 +102,21 @@ class Fpdi extends \TCPDF
     protected function getNextTemplateId()
     {
         return $this->templateId++;
+    }
+
+    /**
+     * For type safety we implement this method when accessing the engine instance.
+     *
+     * @return Engine
+     */
+    protected function getFpdiEngine(): Engine
+    {
+        $engine = $this->engine();
+        if (!$engine instanceof Engine) {
+            throw new \RuntimeException('Engine seems to be of the wrong instance!');
+        }
+
+        return $engine;
     }
 
     /**
@@ -118,9 +159,10 @@ class Fpdi extends \TCPDF
     public function useImportedPage($pageId, $x = 0, $y = 0, $width = null, $height = null, $adjustPageSize = false)
     {
         $size = $this->fpdiUseImportedPage($pageId, $x, $y, $width, $height, $adjustPageSize);
-        if ($this->inxobj) {
+        if ($this->xobjtid) {
             $importedPage = $this->importedPages[$pageId];
-            $this->xobjects[$this->xobjid]['importedPages'][$importedPage['id']] = $pageId;
+            $this->getFpdiEngine()->addImportedPagesToXObject($importedPage['id'], $pageId);
+            $this->_out("\n"); // otherwise the next token will be written directly after the last "Q" operator.
         }
 
         return $size;
@@ -142,15 +184,13 @@ class Fpdi extends \TCPDF
         return $this->getImportedPageSize($tpl, $width, $height);
     }
 
-    /**
-     * @inheritdoc
-     * @return string
-     */
-    protected function _getxobjectdict()
+    public function getXobjectDict()
     {
-        $out = parent::_getxobjectdict();
-
-        foreach ($this->importedPages as $pageData) {
+        $out = '';
+        foreach ($this->importedPages as $key => $pageData) {
+            if (!isset($pageData['objectNumber'])) {
+                $this->importedPages[$key]['objectNumber'] = $pageData['objectNumber'] = ++$this->n;
+            }
             $out .= '/' . $pageData['id'] . ' ' . $pageData['objectNumber'] . ' 0 R ';
         }
 
@@ -158,14 +198,14 @@ class Fpdi extends \TCPDF
     }
 
     /**
-     * @inheritdoc
      * @throws CrossReferenceException
      * @throws PdfParserException
      */
-    protected function _putxobjects()
+    public function getOutXObjects()
     {
+        $this->tmpBuffer = '';
         foreach ($this->importedPages as $key => $pageData) {
-            $this->currentObjectNumber = $this->_newobj();
+            $this->currentObjectNumber = $this->_newobj($pageData['objectNumber']);
             $this->importedPages[$key]['objectNumber'] = $this->currentObjectNumber;
             $this->currentReaderId = $pageData['readerId'];
             $this->writePdfType($pageData['stream']);
@@ -191,21 +231,22 @@ class Fpdi extends \TCPDF
             }
         }
 
-        // let's prepare resources for imported pages in templates
-        foreach ($this->xobjects as $xObjectId => $data) {
-            if (!isset($data['importedPages'])) {
-                continue;
-            }
-
-            foreach ($data['importedPages'] as $id => $pageKey) {
-                $page = $this->importedPages[$pageKey];
-                $this->xobjects[$xObjectId]['xobjects'][$id] = ['n' => $page['objectNumber']];
-            }
-        }
-
-
-        parent::_putxobjects();
         $this->currentObjectNumber = null;
+        $out = $this->tmpBuffer;
+        $this->tmpBuffer = '';
+
+        return $out;
+    }
+
+    /**
+     * Is used by the FpdiTrait.
+     *
+     * @param string $out
+     * @return void
+     */
+    protected function _out(string $out)
+    {
+        $this->emitToPage($out);
     }
 
     /**
@@ -217,9 +258,9 @@ class Fpdi extends \TCPDF
     protected function _put($s, $newLine = true)
     {
         if ($newLine) {
-            $this->setBuffer($s . "\n");
+            $this->tmpBuffer .= $s . "\n";
         } else {
-            $this->setBuffer($s);
+            $this->tmpBuffer .= $s;
         }
     }
 
@@ -231,8 +272,10 @@ class Fpdi extends \TCPDF
      */
     protected function _newobj($objid = '')
     {
-        $this->_out($this->_getobj($objid));
-        return $this->n;
+        $objid = $objid ?: ++$this->getFpdiEngine()->pon;
+        $this->_put($objid . " 0 obj");
+
+        return $objid;
     }
 
     /**
@@ -243,30 +286,27 @@ class Fpdi extends \TCPDF
      */
     protected function writePdfType(PdfType $value)
     {
-        if (!$this->encrypted) {
+        if ($this->getFpdiEngine()->encrypt->getEncryptionData()['encrypted'] === false) {
             $this->fpdiWritePdfType($value);
             return;
         }
 
         if ($value instanceof PdfString) {
             $string = PdfString::unescape($value->value);
-            $string = $this->_encrypt_data($this->currentObjectNumber, $string);
+            $string = $this->getFpdiEngine()->encrypt->encryptString($string, $this->currentObjectNumber);
             $value->value = PdfString::escape($string);
         } elseif ($value instanceof PdfHexString) {
             $filter = new AsciiHex();
             $string = $filter->decode($value->value);
-            $string = $this->_encrypt_data($this->currentObjectNumber, $string);
+            $string = $this->getFpdiEngine()->encrypt->encryptString($string, $this->currentObjectNumber);
             $value->value = $filter->encode($string, true);
         } elseif ($value instanceof PdfStream) {
             $stream = $value->getStream();
-            $stream = $this->_encrypt_data($this->currentObjectNumber, $stream);
+            $stream = $this->getFpdiEngine()->encrypt->encryptString($stream, $this->currentObjectNumber);
             $dictionary = $value->value;
             $dictionary->value['Length'] = PdfNumeric::create(\strlen($stream));
             $value = PdfStream::create($dictionary, $stream);
         } elseif ($value instanceof PdfIndirectObject) {
-            /**
-             * @var PdfIndirectObject $value
-             */
             $this->currentObjectNumber = $this->objectMap[$this->currentReaderId][$value->objectNumber];
         }
 
@@ -291,18 +331,16 @@ class Fpdi extends \TCPDF
     {
         $parser = $this->getPdfReader($importedPage['readerId'])->getParser();
 
-        if ($this->inxobj) {
-            // store parameters for later use on template
-            $lastAnnotationKey = \count($this->xobjects[$this->xobjid]['annotations']) - 1;
-            $lastAnnotationOpt = &$this->xobjects[$this->xobjid]['annotations'][$lastAnnotationKey]['opt'];
-        } else {
-            $lastAnnotationKey = \count($this->PageAnnots[$this->page]) - 1;
-            $lastAnnotationOpt = &$this->PageAnnots[$this->page][$lastAnnotationKey]['opt'];
-        }
+        $lastAnnotation = null;
+        $lastAnnotation =& $this->getFpdiEngine()->getReferenceToLastAnnotation();
 
-        // ensure we have a default value - otherwise TCPDF will set it to 4 throughout
-        $lastAnnotationOpt['f'] = 0;
+        $lastAnnotationOpt =& $lastAnnotation['opt'];
 
+        // Output/Annotation.php
+
+//        // ensure we have a default value - otherwise TCPDF will set it to 4 throughout
+//        $lastAnnotationOpt['f'] = 0;
+//
         // values in this dictonary are all direct objects and we don't need to resolve them here again.
         $values = $externalLink['pdfObject']->value;
 
@@ -354,13 +392,19 @@ class Fpdi extends \TCPDF
                         break;
 
                     case 'C':
+                        // Behavior in TCPDF v7 has changed an 'c' has to be an HTML/CSS/SpotColor definition...
                         $c = [];
                         $colors = PdfArray::ensure(PdfType::resolve($value, $parser))->value;
                         $m = \count($colors) === 4 ? 100 : 255;
                         foreach ($colors as $item) {
                             $c[] = PdfNumeric::ensure($item)->value * $m;
                         }
-                        $lastAnnotationOpt['c'] = $c;
+
+                        if (\count($colors) === 4) {
+                            $lastAnnotationOpt['c'] = 'cmyk(' . \implode(',', $c) . ')';
+                        } else {
+                            $lastAnnotationOpt['c'] = 'rgb(' . \implode(',', $c) . ')';
+                        }
                         break;
 
                     case 'F':
@@ -377,15 +421,51 @@ class Fpdi extends \TCPDF
             }
         }
 
-        // QuadPoints are not supported by TCPDF
-//        if (count($externalLink['quadPoints']) > 0) {
-//            $quadPoints = [];
+        // Also TCPDF v8 does not support quadpoints on Links...
+//        if (\count($externalLink['quadPoints']) > 0) {
+//            $quadPoints = [0 => []];
+//            $group = 0;
 //            for ($i = 0, $n = count($externalLink['quadPoints']); $i < $n; $i += 2) {
-//                $quadPoints[] = $xPt + $externalLink['quadPoints'][$i] * $scaleX;
-//                $quadPoints[] = $this->hPt - $yPt - $newHeightPt + $externalLink['quadPoints'][$i + 1] * $scaleY;
+//                $quadPoints[$group][] = $xPt + $externalLink['quadPoints'][$i] * $scaleX;
+//                $quadPoints[$group][] = $this->hPt - $yPt - $newHeightPt
+//                                      + $externalLink['quadPoints'][$i + 1] * $scaleY;
+//                if ($i % 8 === 0) {
+//                    $group++;
+//                }
 //            }
 //
-//            ????? = $quadPoints;
+//            $lastAnnotationOpt['quadpoints'] = $quadPoints;
 //        }
+    }
+
+    /**
+     * Set the minimal PDF version.
+     *
+     * @param string $pdfVersion
+     */
+    protected function setMinPdfVersion($pdfVersion)
+    {
+        if (\version_compare($pdfVersion, $this->getFpdiEngine()->getPdfVersion(), '>')) {
+            $this->getFpdiEngine()->setPDFVersion($pdfVersion);
+        }
+    }
+
+    /**
+     * @param $format
+     * @param $orientation
+     * @return void
+     * @throws \Com\Tecnick\Pdf\Page\Exception
+     */
+    protected function setPageFormat($format, $orientation)
+    {
+        $page = $this->getFpdiEngine()->page;
+
+        $width = $format['width'] * $this->k;
+        $heigth = $format['height'] * $this->k;
+        $page->setPagePWidth($width);
+        $page->setPagePHeight($heigth);
+
+        /** @phpstan-ignore method.notFound */
+        $page->injectPageBoxes($page->setPageBoxes($width, $heigth));
     }
 }

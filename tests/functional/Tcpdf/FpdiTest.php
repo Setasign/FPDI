@@ -13,9 +13,18 @@ use setasign\Fpdi\Tcpdf\Fpdi;
 
 class FpdiTest extends TestCase
 {
+    public function getInstance($orientation = 'P', $unit = 'mm'): Fpdi
+    {
+        if (!defined('K_PATH_FONTS')) {
+            define('K_PATH_FONTS', \realpath(__DIR__ . '/../../_files/tcpdf-fonts/'));
+        }
+
+        return new Fpdi($orientation, $unit);
+    }
+
     public function testReturnValueOfUseTemplate()
     {
-        $pdf = new Fpdi('P', 'pt');
+        $pdf = $this->getInstance('P', 'pt');
         $pdf->setSourceFile(__DIR__ . '/../../_files/pdfs/Noisy-Tube.pdf');
         $pageId = $pdf->importPage(1);
 
@@ -32,7 +41,7 @@ class FpdiTest extends TestCase
 
     public function testImportedPageInTemplate()
     {
-        $pdf = new Fpdi('P', 'pt');
+        $pdf = $this->getInstance('P', 'pt');
         $pdf->setPrintHeader(false);
         $pdf->setPrintFooter(false);
         $pdf->setSourceFile(__DIR__ . '/../../_files/pdfs/Noisy-Tube.pdf');
@@ -51,27 +60,26 @@ class FpdiTest extends TestCase
 //        file_put_contents('out-tcpdf.pdf', $pdfString);
 
         $parser = new PdfParser(StreamReader::createByString($pdfString));
-        $pageObject = $parser->getIndirectObject(6);
+        $pageObject = $parser->getIndirectObject(5);
 
         $pageContentObject = PdfType::resolve($pageObject->value->value['Contents'], $parser);
-        $expectedStream = "0.570000 w 0 J 0 j [] 0 d 0 G 0 g\n"
-            . "BT /F1 12.000000 Tf ET\n"
-            . "0.570000 w 0 J 0 j [] 0 d 0 G 0 g\n"
-            . "BT /F1 12.000000 Tf ET\n"
-            . "0.570000 w 0 J 0 j [] 0 d 0 G 0 g\n"
-            . "BT /F1 12.000000 Tf ET\n"
-            . "q\n"
-            . "1.000000 0.000000 0.000000 1.000000 0.000000 641.890000 cm\n"
-            . "/XT4 Do\n"
-            . "Q\n"
-            . "q\n"
-            . "1.000000 0.000000 0.000000 1.000000 20.000000 621.890000 cm\n"
-            . "/XT4 Do\n"
-            . "Q\n";
+        $expectedStream = "\n" .
+            "BT /F1 12.000000 Tf ET\r\n" .
+            "0.000000 0.000000 0.000000 rg\n" .
+            "\n" .
+            "q\n" .
+            "1.000000 0.000000 0.000000 1.000000 0.000000 641.890000 cm\n" .
+            "/XT2 Do\n" .
+            "Q\n" .
+            "\n" .
+            "q\n" .
+            "1.000000 0.000000 0.000000 1.000000 20.000000 621.890000 cm\n" .
+            "/XT2 Do\n" .
+            "Q\n";
         $this->assertStringStartsWith($expectedStream, $pageContentObject->getUnfilteredStream());
 
         $pageResources = PdfType::resolve($pageObject->value->value['Resources'], $parser);
-        $tplBObject = PdfType::resolve($pageResources->value['XObject']->value['XT4'], $parser);
+        $tplBObject = PdfType::resolve($pageResources->value['XObject']->value['XT2'], $parser);
 
         $expectedStream = "q 0 J 1 w 0 j 0 G 0 g 0.1680 0 0 0.2376 0.0000 0.0000 cm /TPL0 Do Q";
         $this->assertEquals($expectedStream, $tplBObject->getUnfilteredStream());
@@ -89,7 +97,7 @@ class FpdiTest extends TestCase
 
     public function testBehaviourOnCompressedXref()
     {
-        $pdf = new Fpdi('P', 'pt');
+        $pdf = $this->getInstance('P', 'pt');
         $this->expectException(CrossReferenceException::class);
         $this->expectExceptionCode(CrossReferenceException::COMPRESSED_XREF);
         $pdf->setSourceFile(__DIR__ . '/../../_files/pdfs/compressed-xref.pdf');
@@ -97,7 +105,7 @@ class FpdiTest extends TestCase
 
     public function testHandlingOfNoneExistingReferencedObjects()
     {
-        $pdf = new Fpdi('P', 'pt');
+        $pdf = $this->getInstance('P', 'pt');
         $pdf->setPrintHeader(false);
         $pdf->setPrintFooter(false);
         $pdf->setSourceFile(__DIR__ . '/../../_files/pdfs/ReferencesToInvalidObjects.pdf');
@@ -106,10 +114,8 @@ class FpdiTest extends TestCase
 
         $pdfString = $pdf->Output('doc.pdf', 'S');
 
-//        var_dump($pdfString);
-
         $parser = new PdfParser(StreamReader::createByString($pdfString));
-        $xObject = $parser->getIndirectObject(7)->value;
+        $xObject = $parser->getIndirectObject(6)->value;
 
         $resources = PdfType::resolve($xObject->value->value['Resources'], $parser);
         $linkToNull = PdfType::resolve($resources->value['Font']->value['SETA_Test'], $parser);
@@ -120,23 +126,22 @@ class FpdiTest extends TestCase
 
     public function testSetSourceFileWithoutUsingIt()
     {
-        $pdf = new Fpdi('P', 'pt');
+        $pdf = $this->getInstance('P', 'pt');
         $pdf->setPrintHeader(false);
         $pdf->setPrintFooter(false);
         $pdf->setSourceFile(__DIR__ . '/../../_files/pdfs/Noisy-Tube.pdf');
         $pdfString = $pdf->Output('doc.pdf', 'S');
-//file_put_contents('out-tcpdf.pdf', $pdfString);
 
         $parser = new PdfParser(StreamReader::createByString($pdfString));
         $trailer = $parser->getCrossReference()->getTrailer();
 
-        $this->assertSame(10, $trailer->value['Size']->value);
+        $this->assertSame(9, $trailer->value['Size']->value);
     }
 
     public function testStreamHandleIsOpen()
     {
         copy(__DIR__ . '/../../_files/pdfs/Noisy-Tube.pdf', 'test.pdf');
-        $pdf = new Fpdi();
+        $pdf = $this->getInstance();
         $pdf->setSourceFile('test.pdf');
 
         try {
@@ -153,7 +158,7 @@ class FpdiTest extends TestCase
     {
         $tmpName = tempnam(sys_get_temp_dir(), 'fpdi-test');
         copy(__DIR__ . '/../../_files/pdfs/Noisy-Tube.pdf', $tmpName);
-        $pdf = new Fpdi();
+        $pdf = $this->getInstance();
         $pdf->setSourceFile($tmpName);
         $tpl = $pdf->importPage(1);
         $pdf->AddPage();
@@ -165,5 +170,25 @@ class FpdiTest extends TestCase
         $this->assertSame($a, $b);
 
         $this->assertTrue(unlink($tmpName));
+    }
+
+    public function testEncryption()
+    {
+        $pdf = $this->getInstance('P', 'pt');
+        $pdf->setPrintHeader(false);
+        $pdf->setPrintFooter(false);
+        $pdf->setProtection([], '', 'ownerpassword', 4);
+
+        $pdf->setSourceFile(__DIR__ . '/../../_files/pdfs/Noisy-Tube.pdf');
+        $pdf->AddPage();
+        $pdf->useTemplate($pdf->importPage(1));
+
+        $pdfString = $pdf->Output('doc.pdf', 'S');
+//        file_put_contents('tcpdf-enc.pdf', $pdfString);
+
+        $parser = new PdfParser(StreamReader::createByString($pdfString));
+        $this->expectException(CrossReferenceException::class);
+        $this->expectExceptionCode(CrossReferenceException::ENCRYPTED);
+        $parser->getCatalog();
     }
 }
