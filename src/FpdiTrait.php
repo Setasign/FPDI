@@ -389,6 +389,10 @@ trait FpdiTrait
                 $filter = PdfDictionary::get($stream->value, 'Filter');
                 if (!$filter instanceof PdfNull) {
                     $dict->value['Filter'] = $filter;
+                    $decodeParms = PdfDictionary::get($stream->value, 'DecodeParms');
+                    if (!$decodeParms instanceof PdfNull) {
+                        $dict->value['DecodeParms'] = $decodeParms;
+                    }
                 }
                 $length = PdfType::resolve(PdfDictionary::get($stream->value, 'Length'), $reader->getParser());
                 $dict->value['Length'] = $length;
