@@ -31,6 +31,78 @@ class FpdiTest extends TestCase
         ], $size);
     }
 
+    private function importSingleStream($data, $entries, $contents = '4 0 R', array $extraObjects = [])
+    {
+        $objects = array_merge([
+            '<< /Type /Catalog /Pages 2 0 R >>',
+            '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+            '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Resources <<>> /Contents ' . $contents . ' >>',
+            '<< /Length ' . strlen($data) . ' ' . $entries . " >>\nstream\n$data\nendstream"
+        ], $extraObjects);
+        $source = "%PDF-1.4\n";
+        $size = count($objects) + 1;
+        $xref = "xref\n0 $size\n0000000000 65535 f \n";
+        foreach ($objects as $index => $object) {
+            $xref .= sprintf("%010d 00000 n \n", strlen($source));
+            $source .= ($index + 1) . " 0 obj\n$object\nendobj\n";
+        }
+        $source .= $xref . "trailer\n<< /Size $size /Root 1 0 R >>\nstartxref\n" . strlen($source) . "\n%%EOF\n";
+
+        $pdf = new Fpdi();
+        $pdf->setSourceFile(StreamReader::createByString($source));
+        $pdf->AddPage();
+        $pdf->useTemplate($pdf->importPage(1));
+
+        $parser = new PdfParser(StreamReader::createByString($pdf->Output('S')));
+        $page = (new PdfReader($parser))->getPage(1);
+        $resources = PdfType::resolve($page->getAttribute('Resources'), $parser);
+        $form = PdfType::resolve($resources->value['XObject']->value['TPL0'], $parser);
+        $this->assertSame($data, $form->getStream());
+
+        return [$form->value->value, $parser];
+    }
+
+    public function testImportPageWithDecodeParms()
+    {
+        $content = "10 10 m 100 100 l S\n";
+        [$entries] = $this->importSingleStream(
+            gzcompress("\x02" . $content),
+            '/Filter /FlateDecode /DecodeParms << /Predictor 12 /Columns ' . strlen($content) . ' >>'
+        );
+
+        $this->assertSame('FlateDecode', $entries['Filter']->value);
+        $this->assertArrayHasKey('DecodeParms', $entries);
+        $this->assertSame(12, $entries['DecodeParms']->value['Predictor']->value);
+        $this->assertSame(strlen($content), $entries['DecodeParms']->value['Columns']->value);
+    }
+
+    public function testImportPageWithDecodeParmsForMultipleFilters()
+    {
+        $content = "10 10 m 100 100 l S\n";
+        [$entries, $parser] = $this->importSingleStream(
+            bin2hex(gzcompress("\x02" . $content)) . '>',
+            '/Filter [/ASCIIHexDecode /FlateDecode] /DecodeParms [null 5 0 R]',
+            '[4 0 R]',
+            ['<< /Predictor 12 /Columns ' . strlen($content) . ' >>']
+        );
+
+        $this->assertSame('ASCIIHexDecode', $entries['Filter']->value[0]->value);
+        $this->assertSame('FlateDecode', $entries['Filter']->value[1]->value);
+        $this->assertArrayHasKey('DecodeParms', $entries);
+        $this->assertInstanceOf(PdfNull::class, $entries['DecodeParms']->value[0]);
+        $params = PdfType::resolve($entries['DecodeParms']->value[1], $parser);
+        $this->assertSame(12, $params->value['Predictor']->value);
+        $this->assertSame(strlen($content), $params->value['Columns']->value);
+    }
+
+    public function testImportPageWithoutDecodeParms()
+    {
+        [$entries] = $this->importSingleStream(gzcompress("10 10 m 100 100 l S\n"), '/Filter /FlateDecode');
+
+        $this->assertSame('FlateDecode', $entries['Filter']->value);
+        $this->assertArrayNotHasKey('DecodeParms', $entries);
+    }
+
     public function testImportedPageInTemplate()
     {
         $pdf = new Fpdi('P', 'pt');
