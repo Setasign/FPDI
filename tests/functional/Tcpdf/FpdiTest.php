@@ -81,7 +81,8 @@ class FpdiTest extends TestCase
         $pageResources = PdfType::resolve($pageObject->value->value['Resources'], $parser);
         $tplBObject = PdfType::resolve($pageResources->value['XObject']->value['XT2'], $parser);
 
-        $expectedStream = "q 0 J 1 w 0 j 0 G 0 g 0.1680 0 0 0.2376 0.0000 0.0000 cm /TPL0 Do Q";
+        $expectedStream = "BT /F1 12.000000 Tf ET\r\n"
+            . "q 0 J 1 w 0 j 0 G 0 g 0.1680 0 0 0.2376 0.0000 0.0000 cm /TPL0 Do Q";
         $this->assertEquals($expectedStream, $tplBObject->getUnfilteredStream());
 
         $tplAObject = PdfType::resolve(

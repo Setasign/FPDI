@@ -10,11 +10,11 @@ permissions: {}
 
 jobs:
   tests:
-    name: Run PHP Unit tests (>= 8.2)
+    name: Run PHP Unit tests (>= 8.3)
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        php: ['8.2', '8.3', '8.4', '8.5', '8.6']
+        php: ['8.3', '8.4', '8.5', '8.6']
     steps:
       - name: Checkout
         uses: actions/checkout@v6

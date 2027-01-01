@@ -145,7 +145,7 @@ abstract class AbstractTest extends TestCase
         $pdf->Rect(20, 20, 100, 100);
 
         $pdfString = $this->save($pdf);
-        file_put_contents(__DIR__ . '/test.pdf', $pdfString);
+//        file_put_contents(__DIR__ . '/test.pdf', $pdfString);
 
         $expectedLinks = [
             [
