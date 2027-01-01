@@ -13,14 +13,18 @@ class TcpdfTest extends \setasign\Fpdi\functional\LinkHandling\AbstractTest
 {
     protected function getInstance($orientation = 'P', $unit = 'mm', $size = 'A4')
     {
+        if (!defined('K_PATH_FONTS')) {
+            define('K_PATH_FONTS', \realpath(__DIR__ . '/../../_files/tcpdf-fonts/'));
+        }
+
         $pdf = new Fpdi($orientation, $unit, $size);
         $pdf->setPrintHeader(false);
         $pdf->setPrintFooter(false);
 
-        $ref = new ReflectionClass($pdf);
-        $prop = $ref->getProperty('tcpdflink');
-        $prop->setAccessible(true);
-        $prop->setValue($pdf, false);
+//        $ref = new ReflectionClass($pdf);
+//        $prop = $ref->getProperty('tcpdflink');
+//        $prop->setAccessible(true);
+//        $prop->setValue($pdf, false);
 
         return $pdf;
     }
@@ -32,6 +36,8 @@ class TcpdfTest extends \setasign\Fpdi\functional\LinkHandling\AbstractTest
 
     public function testImportWithLinkInTemplate()
     {
+        $this->markTestSkipped('Currently TCPDF v7 does not support links in templates.');
+
         $pdf = $this->getInstance();
         $pdf->AddPage();
 
@@ -39,6 +45,7 @@ class TcpdfTest extends \setasign\Fpdi\functional\LinkHandling\AbstractTest
         $pdf->setSourceFile(__DIR__ . '/../../_files/pdfs/links/links.pdf');
         $tplId = $pdf->importPage(1, PageBoundaries::CROP_BOX, true, true);
         $pdf->useTemplate($tplId, 10, 10, 100, 200);
+        $pdf->Write(0, 'Test');
         $pdf->endTemplate();
 
         $pdf->printTemplate($mainTplId, 10, 10, 100, 100);
