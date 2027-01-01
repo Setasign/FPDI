@@ -39,7 +39,7 @@
     "require-dev": {
         "phpunit/phpunit": "^8.5.52",
         "setasign/fpdf": "^1.9.0",
-        "tecnickcom/tcpdf": "^7.0.33",
+        "tecnickcom/tcpdf": "^7.1.1",
         "setasign/tfpdf": "~1.33"
     },
     "autoload-dev": {
